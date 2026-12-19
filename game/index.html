@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberline Courier — alpine dusk flight</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2713%27 fill=%27none%27 stroke=%27%23ffb35c%27 stroke-width=%274%27/%3E%3Cpath d=%27M4 20 L28 12 L18 24 L15 19 Z%27 fill=%27%23f4572e%27/%3E%3C/svg%3E">
+<style>
+  :root{
+    --ink:#fff7ea; --dim:#f3d9b8; --panel:rgba(24,20,38,.62); --panel2:rgba(24,20,38,.78);
+    --line:rgba(255,196,120,.45); --amber:#ffb35c; --coral:#ff6b4a; --teal:#39d6c0; --red:#ff4d5e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#1b1830;font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;color:var(--ink)}
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .5s}
+  #hud.on{opacity:1}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(6px);box-shadow:0 10px 34px rgba(10,6,24,.45)}
+  /* mission card, top left */
+  #mission{position:absolute;top:18px;left:18px;padding:12px 16px 11px;max-width:340px}
+  #mission .kicker{font-size:11px;letter-spacing:.22em;color:var(--amber);font-weight:700}
+  #mission h2{margin:3px 0 2px;font-size:21px;line-height:1.15;font-weight:800}
+  #mission p{margin:0;font-size:13.5px;color:var(--dim);line-height:1.4}
+  #mission .meta{margin-top:8px;display:flex;gap:14px;font-size:13px;font-variant-numeric:tabular-nums}
+  #mission .meta b{color:#fff;font-size:15px}
+  #pips{margin-top:8px;display:flex;gap:5px}
+  #pips i{width:22px;height:5px;border-radius:3px;background:rgba(255,247,234,.22)}
+  #pips i.done{background:var(--teal)} #pips i.now{background:var(--amber)}
+  /* compass tape, top centre */
+  #compass{position:absolute;top:16px;left:50%;transform:translateX(-50%);width:430px;height:52px;overflow:hidden}
+  #compass canvas{width:100%;height:100%;display:block}
+  /* score, top right */
+  #score{position:absolute;top:18px;right:18px;padding:10px 16px;text-align:right}
+  #score .v{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+  #score .l{font-size:11px;letter-spacing:.2em;color:var(--amber);font-weight:700;margin-top:3px}
+  #score .t{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;margin-top:4px}
+  /* gauges, bottom left */
+  #gauges{position:absolute;left:18px;bottom:16px;display:flex;gap:10px;align-items:flex-end}
+  .gauge{width:118px;padding:8px 10px 7px;text-align:center}
+  .gauge .num{font-size:30px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(255,179,92,.55)}
+  .gauge .unit{font-size:10.5px;letter-spacing:.18em;color:var(--amber);font-weight:700;margin-top:3px}
+  .gauge .sub{font-size:11.5px;color:var(--dim);margin-top:2px;font-variant-numeric:tabular-nums}
+  /* systems, bottom right */
+  #systems{position:absolute;right:18px;bottom:16px;width:216px;padding:11px 14px 9px}
+  .sys{margin-bottom:8px}
+  .sys:last-child{margin-bottom:2px}
+  .sys .row{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.16em;font-weight:700;color:var(--dim)}
+  .sys .row b{color:#fff;font-size:12px;letter-spacing:0;font-variant-numeric:tabular-nums}
+  .bar{height:8px;border-radius:4px;background:rgba(255,247,234,.16);margin-top:4px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--coral),var(--amber));transition:width .12s linear}
+  .bar.teal i{background:linear-gradient(90deg,#1d9e8c,var(--teal))}
+  .bar.red i{background:linear-gradient(90deg,#c2273a,var(--red))}
+  /* centre reticle + target marker */
+  #reticle{position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);opacity:.9}
+  #target{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;display:none}
+  #target .diamond{position:absolute;inset:14px;border:2px solid var(--amber);transform:rotate(45deg);border-radius:6px;box-shadow:0 0 16px rgba(255,179,92,.7),inset 0 0 12px rgba(255,179,92,.35)}
+  #target .dist{position:absolute;top:66px;left:50%;transform:translateX(-50%);font-size:12.5px;font-weight:700;color:#fff;text-shadow:0 1px 6px #000;white-space:nowrap;font-variant-numeric:tabular-nums}
+  #warn{position:absolute;left:50%;top:21%;transform:translateX(-50%);font-size:21px;font-weight:900;letter-spacing:.14em;color:#fff;background:rgba(194,39,58,.82);border:1px solid rgba(255,255,255,.5);padding:6px 20px;border-radius:10px;display:none;box-shadow:0 0 26px rgba(255,77,94,.65)}
+  #toast{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);font-size:19px;font-weight:800;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.75);opacity:0;transition:opacity .3s;white-space:nowrap}
+  #keys{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:12px;color:rgba(255,247,234,.85);background:rgba(24,20,38,.45);padding:5px 14px;border-radius:999px;border:1px solid rgba(255,196,120,.28);white-space:nowrap}
+  #keys b{color:var(--amber)}
+  /* cockpit frame */
+  #cockpit{position:fixed;inset:0;pointer-events:none;display:none}
+  #cockpit.on{display:block}
+  #cockpit svg{width:100%;height:100%;display:block}
+  /* overlays */
+  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:auto}
+  .overlay.hidden{display:none}
+  #title{background:linear-gradient(180deg,rgba(20,16,40,.18),rgba(20,16,40,0) 42%,rgba(20,16,40,.55))}
+  .titlebox{text-align:center;margin-top:34vh}
+  .titlebox .over{font-size:13px;letter-spacing:.42em;font-weight:700;color:var(--amber);text-shadow:0 2px 12px rgba(0,0,0,.8)}
+  .titlebox h1{margin:6px 0 4px;font-size:76px;line-height:.98;font-weight:900;letter-spacing:.01em;text-shadow:0 6px 34px rgba(0,0,0,.65)}
+  .titlebox h1 em{font-style:normal;color:var(--amber)}
+  .titlebox p{margin:0 auto;max-width:560px;font-size:16.5px;line-height:1.5;color:#fff3df;text-shadow:0 2px 12px rgba(0,0,0,.85)}
+  .btn{pointer-events:auto;cursor:pointer;margin-top:22px;border:1px solid rgba(255,220,170,.75);background:linear-gradient(180deg,#ff8a4c,#f4572e);color:#fff;font-size:18px;font-weight:800;letter-spacing:.06em;padding:14px 42px;border-radius:999px;box-shadow:0 14px 36px rgba(244,87,46,.45);font-family:inherit}
+  .btn:hover{filter:brightness(1.08)}
+  .controls{margin:20px auto 0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;max-width:760px}
+  .controls span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 13px;font-size:12.5px;color:var(--dim)}
+  .controls b{color:#fff}
+  .panel{width:min(520px,92vw);padding:30px 36px;text-align:center;background:var(--panel2)}
+  .panel h2{margin:0 0 6px;font-size:36px;font-weight:900}
+  .panel p{color:var(--dim);line-height:1.55;margin:6px 0}
+  .panel .big{font-size:52px;font-weight:900;color:var(--amber);line-height:1.1}
+  .panel table{width:100%;border-collapse:collapse;margin:14px 0 4px;font-size:14.5px}
+  .panel td{padding:5px 2px;color:var(--dim);text-align:left}
+  .panel td:last-child{text-align:right;color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
+  #status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  @media (max-width:900px){ #compass{display:none} .titlebox h1{font-size:48px} #mission{max-width:250px} }
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="Emberline Courier flight game"></canvas>
+
+<div id="cockpit" aria-hidden="true">
+<svg viewBox="0 0 1280 720" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="dash" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a3049"/><stop offset=".25" stop-color="#241d33"/><stop offset="1" stop-color="#14101f"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffd9a0" stop-opacity=".9"/><stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path d="M0,720 L0,585 Q320,520 640,528 Q960,520 1280,585 L1280,720 Z" fill="url(#dash)"/>
+  <path d="M0,585 Q320,520 640,528 Q960,520 1280,585" fill="none" stroke="#ffb35c" stroke-opacity=".55" stroke-width="3"/>
+  <path d="M0,0 L150,0 L235,720 L0,720 Z" fill="#1c1628" opacity=".92"/>
+  <path d="M1280,0 L1130,0 L1045,720 L1280,720 Z" fill="#1c1628" opacity=".92"/>
+  <path d="M150,0 L235,720" stroke="#ffb35c" stroke-opacity=".35" stroke-width="3"/>
+  <path d="M1130,0 L1045,720" stroke="#ffb35c" stroke-opacity=".35" stroke-width="3"/>
+  <g id="cockpit-dials"></g>
+  <ellipse cx="640" cy="690" rx="180" ry="46" fill="url(#glow)" opacity=".35"/>
+</svg>
+</div>
+
+<div id="hud">
+  <div id="mission" class="card">
+    <div class="kicker" id="m-kicker">SORTIE 1 · DUSK MAIL RUN</div>
+    <h2 id="m-title">Take off into the ember light</h2>
+    <p id="m-text">Throttle up, lift off past 95 kt, climb out over the river.</p>
+    <div class="meta"><span>TARGET <b id="m-dist">—</b></span><span>WIND <b id="m-wind">—</b></span></div>
+    <div id="pips"></div>
+  </div>
+  <div id="compass" class="card"><canvas id="compass-c" width="860" height="104"></canvas></div>
+  <div id="score" class="card">
+    <div class="v" id="score-v">0</div><div class="l">SCORE</div>
+    <div class="t" id="clock">00:00 · BEST 0</div>
+  </div>
+  <div id="gauges">
+    <div class="gauge card"><div class="num" id="g-speed">0</div><div class="unit">SPEED · KT</div><div class="sub" id="g-speed-sub">stall 54</div></div>
+    <div class="gauge card"><div class="num" id="g-alt">0</div><div class="unit">ALTITUDE · FT</div><div class="sub" id="g-vs">VS +0</div></div>
+    <div class="gauge card"><div class="num" id="g-hdg">360</div><div class="unit">HEADING</div><div class="sub" id="g-hdg-sub">N</div></div>
+  </div>
+  <div id="systems" class="card">
+    <div class="sys"><div class="row"><span>THROTTLE</span><b id="s-thr-v">0%</b></div><div class="bar"><i id="s-thr" style="width:0%"></i></div></div>
+    <div class="sys"><div class="row"><span>FUEL</span><b id="s-fuel-v">100%</b></div><div class="bar teal"><i id="s-fuel" style="width:100%"></i></div></div>
+    <div class="sys"><div class="row"><span>AIRFRAME</span><b id="s-dmg-v">100%</b></div><div class="bar red"><i id="s-dmg" style="width:100%"></i></div></div>
+    <div class="sys"><div class="row"><span>GEAR · FLAPS</span><b id="s-gear">DOWN · UP</b></div></div>
+  </div>
+  <svg id="reticle" viewBox="0 0 44 44"><circle cx="22" cy="22" r="13" fill="none" stroke="#fff7ea" stroke-width="2" opacity=".85"/><path d="M22 2v10M22 32v10M2 22h10M32 22h10" stroke="#fff7ea" stroke-width="2" opacity=".85"/><circle cx="22" cy="22" r="2.4" fill="#ffb35c"/></svg>
+  <div id="target"><div class="diamond"></div><div class="dist" id="target-dist">1.2 km</div></div>
+  <div id="warn">STALL</div>
+  <div id="toast"></div>
+  <div id="keys"><b>Mouse / WASD</b> steer · <b>Shift/Ctrl</b> throttle · <b>C</b> camera · <b>G</b> gear · <b>F</b> flaps · <b>Space</b> drop · <b>P</b> pause</div>
+</div>
+
+<div id="title" class="overlay">
+  <div class="titlebox">
+    <div class="over">ALPINE DUSK COURIER SERVICE</div>
+    <h1>EMBERLINE<br><em>COURIER</em></h1>
+    <p>One little mail plane, one valley of lit villages, and the last light of the day.
+       Thread the rings, skim the beacons, drop the parcel, and bring her home before dark.</p>
+    <button class="btn" id="start-btn">START ENGINE&nbsp; ⏎</button>
+    <div class="controls">
+      <span><b>Mouse / WASD</b> pitch &amp; roll</span><span><b>Shift / Ctrl</b> throttle</span>
+      <span><b>C</b> chase / cockpit</span><span><b>G</b> gear</span><span><b>F</b> flaps</span>
+      <span><b>Space</b> drop parcel</span><span><b>B</b> brakes</span><span><b>R</b> restart</span>
+    </div>
+  </div>
+</div>
+
+<div id="panel" class="overlay hidden">
+  <div class="panel card">
+    <h2 id="panel-title">Sortie complete</h2>
+    <div class="big" id="panel-big">0</div>
+    <p id="panel-text"></p>
+    <table id="panel-table"></table>
+    <button class="btn" id="panel-btn">FLY AGAIN&nbsp; ⏎</button>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
